@@ -51,12 +51,15 @@ class Ai(private val engine: Engine) {
             val inTarget = map.territories[t].continent == target || enemies.any { map.territories[it].continent == target }
             // Guarding a continent we already hold matters.
             val holdsHere = map.continents[map.territories[t].continent].territories.all { g.owner[it] == p }
+            val enemySum = enemies.sumOf { g.armies[it] }
             var s = 0f
             if (inTarget) s += 4f
             if (holdsHere) s += 3f
-            s += threat * 0.35f
-            s += (g.armies[t] - weakest) * 0.15f
-            if (diff == Difficulty.HARD) s += g.armies[t] * 0.25f // stack for a big push
+            s += threat.coerceIn(-6, 12) * 0.35f
+            if (weakest <= 2 && inTarget) s += 1.5f
+            // Diminishing returns once a territory clearly outguns its neighbours.
+            val surplus = g.armies[t] - enemySum - 2
+            if (surplus > 0) s -= surplus * (if (diff == Difficulty.HARD) 0.12f else 0.3f)
             s + rng.nextFloat() * 0.5f
         }
     }

@@ -86,6 +86,7 @@ fun MapView(
     highlight: MapHighlight = MapHighlight(),
     interactive: Boolean = true,
     showNames: Boolean = false,
+    showLabels: Boolean = true,
     onTap: (Int) -> Unit = {},
 ) {
     val paths = remember(map) {
@@ -171,7 +172,7 @@ fun MapView(
                 translate(-f.minX, -f.minY)
             }) {
                 val px = 1f / k // one screen pixel in map units
-                drawPath(coast, Palette.Shallows, style = Stroke(16.dp.toPx() * px, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(coast, Palette.Shallows, style = Stroke((if (interactive) 16 else 8).dp.toPx() * px, cap = StrokeCap.Round, join = StrokeJoin.Round))
                 drawPath(
                     sea, Color.White.copy(alpha = 0.45f),
                     style = Stroke(1.6.dp.toPx() * px, pathEffect = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx() * px, 5.dp.toPx() * px))),
@@ -205,7 +206,7 @@ fun MapView(
             }
 
             // continent names and bonuses
-            map.continents.forEach { c ->
+            if (showLabels) map.continents.forEach { c ->
                 val label = layout("c${c.id}", "${c.name.uppercase()}  +${c.bonus}", contStyle)
                 val at = screen(c.labelAt)
                 drawText(label, topLeft = at - Offset(label.size.width / 2f, label.size.height / 2f))
@@ -220,7 +221,8 @@ fun MapView(
                     drawCircle(Palette.Ink.copy(alpha = 0.5f), r + 1.5.dp.toPx(), at + Offset(0f, 1.dp.toPx()))
                     drawCircle(Palette.badge(owner.color), r, at)
                     drawCircle(Palette.Ivory.copy(alpha = 0.9f), r, at, style = Stroke(1.3.dp.toPx()))
-                    val txt = layout("a${game.armies[t.id]}", game.armies[t.id].toString(), badgeStyle)
+                    val n = game.armies[t.id]
+                    val txt = layout("a$n", if (n == 0) "+" else n.toString(), badgeStyle)
                     drawText(txt, topLeft = at - Offset(txt.size.width / 2f, txt.size.height / 2f))
                 } else if (game != null) {
                     drawCircle(Palette.Ink.copy(alpha = 0.35f), 3.dp.toPx(), at)

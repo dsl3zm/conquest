@@ -72,7 +72,7 @@ class Engine(val map: GameMap) {
             pool = List(p) { start },
             firstPlayer = first,
             deck = deck,
-        ).log(first, "${players[first].name} won the roll and goes first")
+        ).log(first, "${players[first].name} won the roll — first to move")
 
         if (settings.claimMode == ClaimMode.RANDOM) {
             val owner = MutableList(n) { -1 }

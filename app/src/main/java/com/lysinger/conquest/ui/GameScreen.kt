@@ -221,6 +221,9 @@ private fun PlayersStrip(g: Game) {
     }
 }
 
+private val youVerb = Regex("^You (\\w+?)s\\b")
+fun logText(text: String) = text.replace(youVerb, "You $1")
+
 @Composable
 private fun LastLogLine(g: Game, modifier: Modifier) {
     val last = g.log.lastOrNull() ?: return
@@ -229,7 +232,7 @@ private fun LastLogLine(g: Game, modifier: Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (last.player >= 0) { ColorDot(Palette.player(g.players[last.player].color), 8.dp); Spacer(Modifier.width(5.dp)) }
-        Text(last.text, color = Palette.Ivory.copy(alpha = 0.85f), fontSize = 11.sp, maxLines = 1)
+        Text(logText(last.text), color = Palette.Ivory.copy(alpha = 0.85f), fontSize = 11.sp, maxLines = 1)
     }
 }
 
@@ -247,7 +250,7 @@ private fun ActionPanel(s: UiState, g: Game, vm: GameViewModel, onCards: () -> U
             .background(Palette.Panel)
             .border(1.dp, Palette.PanelLine, RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
             .padding(horizontal = 14.dp, vertical = 12.dp)
-            .heightIn(min = 120.dp),
+            .heightIn(min = 172.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (!human) {
@@ -574,7 +577,7 @@ private fun LogDialog(g: Game, onDismiss: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (e.player >= 0) ColorDot(Palette.player(g.players[e.player].color), 8.dp) else Spacer(Modifier.width(8.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(e.text, color = Palette.Ivory, fontSize = 13.sp)
+                        Text(logText(e.text), color = Palette.Ivory, fontSize = 13.sp)
                     }
                 }
             }
@@ -592,7 +595,7 @@ private fun GameOverDialog(g: Game, vm: GameViewModel) {
         containerColor = Color(0xFF102235),
         title = {
             Text(
-                if (humanWon) "Victory!" else "Defeat",
+                when { humanWon -> "Victory!"; g.players.any { it.isHuman } -> "Defeat"; else -> "${w.name} wins" },
                 color = Palette.Gold, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 28.sp,
             )
         },

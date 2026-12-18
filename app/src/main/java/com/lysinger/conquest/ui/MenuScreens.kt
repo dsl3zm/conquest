@@ -56,7 +56,7 @@ fun MenuScreen(vm: GameViewModel) {
     val s by vm.state.collectAsStateWithLifecycle()
     val preview = remember { Maps.get("the_ring") }
     Box(Modifier.fillMaxSize().background(Palette.oceanBrush)) {
-        MapView(preview, null, Modifier.fillMaxSize().alpha(0.35f), interactive = false)
+        MapView(preview, null, Modifier.fillMaxSize().alpha(0.16f), interactive = false, showLabels = false)
         Column(
             Modifier.fillMaxSize().systemBarsPadding().padding(28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -118,11 +118,11 @@ fun SetupScreen(vm: GameViewModel) {
                             .clickable { vm.updateSetup { it.copy(mapId = m.id) } }
                             .padding(8.dp),
                     ) {
-                        MapView(m, null, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(10.dp)), interactive = false)
+                        MapView(m, null, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(10.dp)), interactive = false, showLabels = false)
                         Spacer(Modifier.height(6.dp))
                         Text(m.title, color = Palette.Ivory, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text("${m.size} territories · ${m.continents.size} continents", color = Palette.Gold, fontSize = 11.sp)
-                        Text(m.blurb, color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp, minLines = 2, maxLines = 3)
+                        Text(m.blurb, color = Palette.Muted, fontSize = 11.sp, lineHeight = 14.sp, minLines = 3, maxLines = 3)
                     }
                 }
             }

@@ -360,6 +360,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 canUndo = undo.isNotEmpty(),
                 selected = if (newTurn || next.phase != prev?.phase && next.phase != Phase.OCCUPY) -1 else s.selected,
                 target = if (newTurn || next.phase != prev?.phase && next.phase != Phase.OCCUPY) -1 else s.target,
+                autoSetup = if (next.phase == Phase.CLAIM || next.phase == Phase.PLACE) s.autoSetup else emptySet(),
                 handoff = if (newTurn && next.phase == Phase.DRAFT && next.player.isHuman && humans(next) > 1 &&
                     prev?.current != next.current
                 ) next.current else s.handoff,
