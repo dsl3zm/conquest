@@ -8,22 +8,21 @@ import kotlin.random.Random
 
 class MapsTest {
     @Test fun everyMapIsWellFormed() {
-        for (spec in Maps.specs) {
-            val m = MapGen.build(spec)
-            assertEquals(spec.title, spec.continents.sumOf { it.names.size }, m.size)
+        for (m in Maps.all()) {
+            assertEquals(m.title, m.continents.sumOf { it.territories.size }, m.size)
             m.territories.forEach { t ->
-                assertTrue("${spec.id}: ${t.name} has no shape", t.polygon.size >= 3)
-                assertTrue("${spec.id}: ${t.name} has no neighbours", m.adjacency[t.id].isNotEmpty())
-                assertTrue("${spec.id}: ${t.name} centre outside", GameMap.inside(t.polygon, t.center))
+                assertTrue("${m.id}: ${t.name} has no shape", t.rings.isNotEmpty() && t.rings.all { it.size >= 3 })
+                assertTrue("${m.id}: ${t.name} has no neighbours", m.adjacency[t.id].isNotEmpty())
+                assertTrue("${m.id}: ${t.name} centre outside", GameMap.inside(t, t.center))
             }
             // adjacency is symmetric
             m.adjacency.forEachIndexed { a, nbs -> nbs.forEach { b -> assertTrue(a in m.adjacency[b]) } }
             // the whole map is reachable
-            assertEquals("${spec.id} disconnected", m.size, reach(m, 0) { true }.size)
+            assertEquals("${m.id} disconnected", m.size, reach(m, 0) { true }.size)
             // each continent is connected by land
             m.continents.forEach { c ->
                 val inC = { t: Int -> m.territories[t].continent == c.id }
-                assertEquals("${spec.id}: ${c.name} split", c.territories.size, reach(m, c.territories[0], inC).size)
+                assertEquals("${m.id}: ${c.name} split", c.territories.size, reach(m, c.territories[0], inC).size)
                 assertTrue(c.bonus >= 1)
             }
             assertEquals(m.size, m.territories.map { it.name }.toSet().size)
@@ -38,8 +37,22 @@ class MapsTest {
     }
 
     @Test fun hitTestFindsTerritories() {
-        val m = Maps.get("old_world")
-        m.territories.forEach { assertEquals(it.id, m.hit(it.center)) }
+        for (m in Maps.all()) m.territories.forEach { assertEquals(it.id, m.hit(it.center)) }
+    }
+
+    @Test fun realMapsBorderWhereTheyShould() {
+        fun touch(m: GameMap, a: String, b: String) =
+            m.adjacent(m.territories.first { it.name == a }.id, m.territories.first { it.name == b }.id)
+        val usa = Maps.get("usa")
+        assertTrue(touch(usa, "Texas", "Oklahoma"))
+        assertTrue(touch(usa, "California", "Hawaii"))
+        assertFalse("Four Corners states only meet at a point", touch(usa, "Arizona", "Colorado"))
+        assertFalse(touch(usa, "Texas", "Kansas"))
+        val earth = Maps.get("earth")
+        assertTrue(touch(earth, "Klondike", "Bering Coast"))
+        assertTrue(touch(earth, "Iberia", "France"))
+        assertFalse(touch(earth, "Iberia", "Italy"))
+        assertTrue(touch(Maps.get("pacific_world"), "Niger River", "Rainforest"))
     }
 }
 
@@ -100,7 +113,7 @@ class RulesTest {
 
     /** Plays whole CPU-vs-CPU games through the engine and AI to make sure they always finish legally. */
     @Test fun cpuGamesRunToCompletion() {
-        for (mapId in Maps.specs.map { it.id }) for (seed in 0 until 3) {
+        for (mapId in Maps.ids) for (seed in 0 until 3) {
             val m = Maps.get(mapId)
             val e = Engine(m)
             val ai = Ai(e)

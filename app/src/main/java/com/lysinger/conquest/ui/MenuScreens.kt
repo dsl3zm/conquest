@@ -252,14 +252,14 @@ fun RulesScreen(vm: GameViewModel) {
         "2 · Attack" to "Tap one of your territories with 2+ armies, then a glowing neighbour. Attackers roll up to 3 dice (one fewer than the armies " +
             "there), defenders up to 2. The highest dice are compared in pairs; each loss removes one army, and the defender wins ties. " +
             "Blitz keeps rolling until you win or run out. When you take a territory, move in at least as many armies as you rolled. " +
-            "Dashed lines are sea routes.",
+            "Dashed lines are sea routes; on the world maps, some leave one edge and come back in at the other.",
         "3 · Fortify" to "Once per turn you may move armies from one territory to another you own — to a neighbour, or along any chain of your " +
             "territories with the Connected rule. That ends your turn.",
         "Cards" to "Conquer at least one territory in a turn to earn a card. Trade 3 of a kind or one of each kind (wilds match anything) for " +
             "extra armies during your draft; escalating sets are worth 4, 6, 8, 10, 12, 15, then +5 each. Owning a territory pictured on a " +
             "traded card puts 2 bonus armies there. Holding 5 or more cards forces a trade. Eliminate a player and you take their cards.",
         "Pass and play" to "Set more than one seat to Human to play on one device. Each human's turn starts behind a hand-off screen.",
-        "Controls" to "Pinch to zoom, drag to pan, tap ⤢ to reset. Territory names appear as you zoom in. The ☷ button opens the war journal.",
+        "Controls" to "Pinch to zoom, drag to pan, tap ⤢ to reset. Territory names appear as you zoom in. The world and United States maps play in landscape; tap ⟳ to flip. The ☷ button opens the war journal.",
     )
     Column(Modifier.fillMaxSize().background(Palette.oceanBrush).systemBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {

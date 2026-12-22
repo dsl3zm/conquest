@@ -15,7 +15,8 @@ data class Pt(val x: Float, val y: Float) {
     fun dist(o: Pt): Float = hypot(x - o.x, y - o.y)
 }
 
-data class Edge(val a: Pt, val b: Pt)
+/** A route over water. [via] bends it around land; a [wraps] route leaves the left edge at [a] and returns on the right at [b]. */
+data class SeaLink(val a: Int, val b: Int, val via: List<Pt> = emptyList(), val wraps: Boolean = false)
 
 data class Bounds(val minX: Float, val minY: Float, val maxX: Float, val maxY: Float) {
     val width get() = maxX - minX
@@ -46,8 +47,8 @@ data class Territory(
     val id: Int,
     val name: String,
     val continent: Int,
-    val seed: Pt,
-    val polygon: List<Pt>,
+    /** Outlines (even-odd): one per island, plus any holes. */
+    val rings: List<List<Pt>>,
     val center: Pt,
 )
 
@@ -66,23 +67,40 @@ class GameMap(
     val territories: List<Territory>,
     val continents: List<Continent>,
     val adjacency: List<Set<Int>>,
-    val seaLinks: List<Pair<Int, Int>>,
-    val coastEdges: List<Edge>,
-    val innerEdges: List<Edge>,
+    val seaLinks: List<SeaLink>,
+    /** Border lines: coasts and continent boundaries, then borders inside a continent. */
+    val coast: List<List<Pt>>,
+    val inner: List<List<Pt>>,
     val bounds: Bounds,
 ) {
     val size get() = territories.size
 
+    /** Maps this wide are played in landscape. */
+    val wide get() = bounds.width > bounds.height * 1.3f
+
+    /** How far apart the more crowded territory centres are, in map units; badges are sized to fit. */
+    val crowding: Float = territories
+        .map { t -> territories.filter { it.id != t.id }.minOf { it.center.dist(t.center) } }
+        .sorted().let { it[it.size / 10] }
+
+    fun wrapLink(a: Int, b: Int) = seaLinks.firstOrNull { it.wraps && (it.a == a && it.b == b || it.a == b && it.b == a) }
+
     fun adjacent(a: Int, b: Int) = b in adjacency[a]
 
-    /** Territory containing [p], or the nearest one within [slop] map units of it. */
-    fun hit(p: Pt, slop: Float = 0f): Int? {
-        territories.firstOrNull { inside(it.polygon, p) }?.let { return it.id }
+    /**
+     * Territory whose badge (of radius [badge]) is under [p], else the one containing [p],
+     * else the nearest one within [slop] map units of it.
+     */
+    fun hit(p: Pt, slop: Float = 0f, badge: Float = 0f): Int? {
+        territories.minByOrNull { it.center.dist(p) }?.takeIf { it.center.dist(p) < badge }?.let { return it.id }
+        territories.firstOrNull { inside(it, p) }?.let { return it.id }
         if (slop <= 0f) return null
         return territories.minByOrNull { it.center.dist(p) }?.takeIf { it.center.dist(p) < slop }?.id
     }
 
     companion object {
+        fun inside(t: Territory, p: Pt) = t.rings.count { inside(it, p) } % 2 == 1
+
         fun inside(poly: List<Pt>, p: Pt): Boolean {
             var c = false
             var j = poly.size - 1
@@ -213,8 +231,8 @@ object MapGen {
 
         // ---- adjacency and border edges from shared Voronoi edges
         val adj = List(landCount) { mutableSetOf<Int>() }
-        val coast = mutableListOf<Edge>()
-        val inner = mutableListOf<Edge>()
+        val coast = mutableListOf<List<Pt>>()
+        val inner = mutableListOf<List<Pt>>()
         for (i in 0 until landCount) {
             val poly = polys[i]
             for (e in poly.indices) {
@@ -225,11 +243,11 @@ object MapGen {
                     k != i && onBisector(p, all[i], all[k]) && onBisector(q, all[i], all[k])
                 }
                 when {
-                    other == null -> coast += Edge(p, q)
+                    other == null -> coast.add(listOf(p, q))
                     else -> {
                         if (p.dist(q) > 4f) { adj[i] += other; adj[other] += i }
                         if (other > i) {
-                            if (seedContinent[other] == seedContinent[i]) inner += Edge(p, q) else coast += Edge(p, q)
+                            if (seedContinent[other] == seedContinent[i]) inner.add(listOf(p, q)) else coast.add(listOf(p, q))
                         }
                     }
                 }
@@ -238,11 +256,11 @@ object MapGen {
 
         val names = spec.continents.flatMap { it.names }
         val territories = (0 until landCount).map { i ->
-            Territory(i, names[i], seedContinent[i], seeds[i], polys[i], centroid(polys[i]))
+            Territory(i, names[i], seedContinent[i], listOf(polys[i]), centroid(polys[i]))
         }
 
         // ---- sea routes between continents that don't already touch
-        val links = mutableListOf<Pair<Int, Int>>()
+        val links = mutableListOf<SeaLink>()
         for ((an, bn) in spec.seaLinks) {
             val ca = spec.continents.indexOfFirst { it.name == an }
             val cb = spec.continents.indexOfFirst { it.name == bn }
@@ -258,14 +276,14 @@ object MapGen {
             }
             val (a, b) = best!!
             adj[a] += b; adj[b] += a
-            links += a to b
+            links += SeaLink(a, b)
         }
 
         // ---- continents and their bonuses
         val continents = spec.continents.mapIndexed { ci, c ->
             val ids = territories.filter { it.continent == ci }.map { it.id }
             val borders = ids.count { t -> adj[t].any { territories[it].continent != ci } }
-            val top = ids.minOf { t -> territories[t].polygon.minOf { it.y } }
+            val top = ids.minOf { t -> polys[t].minOf { it.y } }
             val cx = ids.map { territories[it].center.x }.average().toFloat()
             Continent(ci, c.name, bonusFor(ids.size, borders), ids, Pt(cx, top - 14f))
         }
@@ -286,8 +304,8 @@ object MapGen {
             continents = continents,
             adjacency = adj.map { it.toSet() },
             seaLinks = links,
-            coastEdges = coast,
-            innerEdges = inner,
+            coast = coast,
+            inner = inner,
             bounds = bounds,
         )
     }

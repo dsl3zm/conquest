@@ -32,6 +32,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
@@ -53,6 +54,7 @@ import com.lysinger.conquest.game.Pt
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 data class MapHighlight(
@@ -61,6 +63,15 @@ data class MapHighlight(
     val candidates: Set<Int> = emptySet(),
     val arrowColor: Color = Palette.AttackRed,
 )
+
+private fun Path.line(pts: List<Pt>) {
+    moveTo(pts[0].x, pts[0].y)
+    for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y)
+}
+
+/** Badge radius in dp: full size when there's room, smaller on crowded maps until you zoom in. */
+private fun badgeDp(map: GameMap, dpPerUnit: Float) =
+    ((map.crowding * dpPerUnit * 0.5f).coerceIn(7f, 11f) * 2).roundToInt() / 2f
 
 private class Fit(val base: Float, val ox: Float, val oy: Float, val minX: Float, val minY: Float) {
     /** map units → fitted content pixels (before zoom/pan) */
@@ -92,20 +103,23 @@ fun MapView(
     val paths = remember(map) {
         map.territories.map { t ->
             Path().apply {
-                moveTo(t.polygon[0].x, t.polygon[0].y)
-                for (i in 1 until t.polygon.size) lineTo(t.polygon[i].x, t.polygon[i].y)
-                close()
+                fillType = PathFillType.EvenOdd
+                t.rings.forEach { line(it); close() }
             }
         }
     }
-    val coast = remember(map) { Path().apply { map.coastEdges.forEach { moveTo(it.a.x, it.a.y); lineTo(it.b.x, it.b.y) } } }
-    val inner = remember(map) { Path().apply { map.innerEdges.forEach { moveTo(it.a.x, it.a.y); lineTo(it.b.x, it.b.y) } } }
+    val coast = remember(map) { Path().apply { map.coast.forEach(::line) } }
+    val inner = remember(map) { Path().apply { map.inner.forEach(::line) } }
     val sea = remember(map) {
         Path().apply {
-            map.seaLinks.forEach { (a, b) ->
-                val p = map.territories[a].center
-                val q = map.territories[b].center
-                moveTo(p.x, p.y); lineTo(q.x, q.y)
+            map.seaLinks.forEach { link ->
+                val p = map.territories[link.a].center
+                val q = map.territories[link.b].center
+                if (link.wraps) {
+                    val y = (p.y + q.y) / 2
+                    line(listOf(p, Pt(map.bounds.minX, y)))
+                    line(listOf(q, Pt(map.bounds.maxX, y)))
+                } else line(listOf(p) + link.via + q)
             }
         }
     }
@@ -123,7 +137,6 @@ fun MapView(
         0.35f, 1f, infiniteRepeatable(tween(650), RepeatMode.Reverse), label = "pulse",
     )
 
-    val badgeStyle = TextStyle(color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     val nameStyle = TextStyle(
         color = Palette.Ivory, fontSize = 9.sp, fontWeight = FontWeight.Medium,
         shadow = Shadow(Color.Black, Offset(0f, 1f), 3f),
@@ -140,7 +153,7 @@ fun MapView(
                 detectTransformGestures { centroid, panBy, zoom, _ ->
                     val w = size.width.toFloat()
                     val h = size.height.toFloat()
-                    val newScale = (scale * zoom).coerceIn(1f, 5f)
+                    val newScale = (scale * zoom).coerceIn(1f, if (map.wide) 8f else 5f)
                     val q = (centroid - pan) / scale
                     var p = centroid - q * newScale + panBy
                     p = Offset(p.x.coerceIn(w - w * newScale, 0f), p.y.coerceIn(h - h * newScale, 0f))
@@ -152,7 +165,7 @@ fun MapView(
                 detectTapGestures { pos ->
                     val f = fit(map, Size(size.width.toFloat(), size.height.toFloat()))
                     val mp = f.toMap((pos - pan) / scale)
-                    map.hit(mp, slop = 18f / (f.base * scale) * 2f)?.let(tapHandler)
+                    map.hit(mp, slop = 36f / (f.base * scale), badge = badgeDp(map, f.base * scale / density) * density / (f.base * scale))?.let(tapHandler)
                 }
             }
     }
@@ -172,7 +185,7 @@ fun MapView(
                 translate(-f.minX, -f.minY)
             }) {
                 val px = 1f / k // one screen pixel in map units
-                drawPath(coast, Palette.Shallows, style = Stroke((if (interactive) 16 else 8).dp.toPx() * px, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(coast, Palette.Shallows, style = Stroke((if (!interactive) 5 else if (map.wide) 9 else 16).dp.toPx() * px, cap = StrokeCap.Round, join = StrokeJoin.Round))
                 drawPath(
                     sea, Color.White.copy(alpha = 0.45f),
                     style = Stroke(1.6.dp.toPx() * px, pathEffect = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx() * px, 5.dp.toPx() * px))),
@@ -185,8 +198,8 @@ fun MapView(
                     }
                     drawPath(paths[t.id], color)
                 }
-                drawPath(inner, Palette.Ink.copy(alpha = 0.55f), style = Stroke(1.1.dp.toPx() * px))
-                drawPath(coast, Palette.Ink, style = Stroke(2.2.dp.toPx() * px, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(inner, Palette.Ink.copy(alpha = 0.55f), style = Stroke((if (map.wide) 0.7 else 1.1).dp.toPx() * px))
+                drawPath(coast, Palette.Ink, style = Stroke((if (map.wide) 1.4 else 2.2).dp.toPx() * px, cap = StrokeCap.Round, join = StrokeJoin.Round))
 
                 highlight.candidates.forEach {
                     drawPath(paths[it], Palette.Gold.copy(alpha = 0.18f * pulse))
@@ -201,8 +214,21 @@ fun MapView(
                 }
             }
 
+            val badge = badgeDp(map, k / density)
             if (highlight.selected >= 0 && highlight.target >= 0) {
-                arrow(screen(map.territories[highlight.selected].center), screen(map.territories[highlight.target].center), highlight.arrowColor)
+                val a = map.territories[highlight.selected].center
+                val b = map.territories[highlight.target].center
+                val link = map.wrapLink(highlight.selected, highlight.target)
+                val inset = (badge + 3).dp.toPx()
+                if (link == null) {
+                    arrow(screen(a), screen(b), highlight.arrowColor, inset, inset)
+                } else {
+                    // Off one edge of the map and back in at the other.
+                    val y = (a.y + b.y) / 2
+                    val (out, back) = if (link.a == highlight.selected) map.bounds.minX to map.bounds.maxX else map.bounds.maxX to map.bounds.minX
+                    arrow(screen(a), screen(Pt(out, y)), highlight.arrowColor, inset, 4.dp.toPx())
+                    arrow(screen(Pt(back, y)), screen(b), highlight.arrowColor, 0f, inset)
+                }
             }
 
             // continent names and bonuses
@@ -212,24 +238,27 @@ fun MapView(
                 drawText(label, topLeft = at - Offset(label.size.width / 2f, label.size.height / 2f))
             }
 
-            val names = showNames || scale >= 1.8f
+            // On crowded maps names wait until there's room for them.
+            val roomy = map.crowding * k / density >= 32f
+            val names = showNames || (scale >= 1.8f && (roomy || scale >= 3f))
+            val badgeStyle = TextStyle(color = Color.White, fontSize = badge.sp, fontWeight = FontWeight.Bold)
             map.territories.forEach { t ->
                 val at = screen(t.center)
                 if (game != null && game.owner[t.id] >= 0) {
                     val owner = game.players[game.owner[t.id]]
-                    val r = (if (game.armies[t.id] >= 100) 13 else 11).dp.toPx()
+                    val r = (if (game.armies[t.id] >= 100) badge + 2 else badge).dp.toPx()
                     drawCircle(Palette.Ink.copy(alpha = 0.5f), r + 1.5.dp.toPx(), at + Offset(0f, 1.dp.toPx()))
                     drawCircle(Palette.badge(owner.color), r, at)
                     drawCircle(Palette.Ivory.copy(alpha = 0.9f), r, at, style = Stroke(1.3.dp.toPx()))
                     val n = game.armies[t.id]
-                    val txt = layout("a$n", if (n == 0) "+" else n.toString(), badgeStyle)
+                    val txt = layout("a$badge/$n", if (n == 0) "+" else n.toString(), badgeStyle)
                     drawText(txt, topLeft = at - Offset(txt.size.width / 2f, txt.size.height / 2f))
                 } else if (game != null) {
-                    drawCircle(Palette.Ink.copy(alpha = 0.35f), 3.dp.toPx(), at)
+                    drawCircle(Palette.Ink.copy(alpha = 0.35f), (badge * 0.28f).dp.toPx(), at)
                 }
-                if (names || (game != null && game.owner[t.id] < 0)) {
+                if (names || (roomy && game != null && game.owner[t.id] < 0)) {
                     val nm = layout("n${t.id}", t.name, nameStyle)
-                    val dy = if (game != null && game.owner[t.id] >= 0) 13.dp.toPx() else 4.dp.toPx()
+                    val dy = if (game != null && game.owner[t.id] >= 0) (badge + 2).dp.toPx() else 4.dp.toPx()
                     drawText(nm, topLeft = Offset(at.x - nm.size.width / 2f, at.y + dy))
                 }
             }
@@ -251,11 +280,10 @@ fun MapView(
     }
 }
 
-private fun DrawScope.arrow(from: Offset, to: Offset, color: Color) {
+private fun DrawScope.arrow(from: Offset, to: Offset, color: Color, startInset: Float, endInset: Float) {
     val ang = atan2(to.y - from.y, to.x - from.x)
-    val inset = 15.dp.toPx()
-    val a = from + Offset(cos(ang), sin(ang)) * inset
-    val b = to - Offset(cos(ang), sin(ang)) * inset
+    val a = from + Offset(cos(ang), sin(ang)) * startInset
+    val b = to - Offset(cos(ang), sin(ang)) * endInset
     val w = 3.5.dp.toPx()
     drawLine(Color.Black.copy(alpha = 0.5f), a, b, w + 2.dp.toPx(), StrokeCap.Round)
     drawLine(color, a, b, w, StrokeCap.Round)

@@ -1,6 +1,6 @@
 package com.lysinger.conquest.game
 
-/** The built-in maps. Shapes are generated from these specs (see [MapGen]); results are cached. */
+/** The built-in maps: invented worlds generated from specs ([MapGen]) and real geography ([MapFile]). Results are cached. */
 object Maps {
 
     private val oldWorld = MapSpec(
@@ -114,13 +114,29 @@ object Maps {
         )
     }
 
-    val specs: List<MapSpec> = listOf(oldWorld, archipelago, twinCrowns, ring)
+    private val builders: Map<String, () -> GameMap> = linkedMapOf(
+        "old_world" to { MapGen.build(oldWorld) },
+        "earth" to {
+            MapFile.load("earth", "Planet Earth", "The whole world in 66 territories, from Klondike to Aotearoa. An epic.")
+        },
+        "pacific_world" to {
+            MapFile.load("pacific_world", "Pacific World", "Earth with the Pacific at its heart. 38 big territories for a faster world war.")
+        },
+        "usa" to {
+            MapFile.load("usa", "United States", "Coast to coast across all 50 states, with the smallest ones teamed up.")
+        },
+        "archipelago" to { MapGen.build(archipelago) },
+        "twin_crowns" to { MapGen.build(twinCrowns) },
+        "the_ring" to { MapGen.build(ring) },
+    )
+
+    val ids: List<String> = builders.keys.toList()
 
     private val cache = mutableMapOf<String, GameMap>()
 
     fun get(id: String): GameMap = synchronized(cache) {
-        cache.getOrPut(id) { MapGen.build(specs.first { it.id == id }) }
+        cache.getOrPut(id) { builders.getValue(id)() }
     }
 
-    fun all(): List<GameMap> = specs.map { get(it.id) }
+    fun all(): List<GameMap> = ids.map { get(it) }
 }

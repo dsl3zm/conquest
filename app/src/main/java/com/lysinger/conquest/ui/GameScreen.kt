@@ -11,16 +11,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,6 +30,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -96,10 +99,12 @@ fun GameScreen(vm: GameViewModel) {
     )
 
     Box(Modifier.fillMaxSize().background(Palette.OceanDeep)) {
-        Column(Modifier.fillMaxSize().systemBarsPadding()) {
+        val top = @Composable {
             TopBar(g, onMenu = { showMenu = true }, onCards = { showCards = true }, onLog = { showLog = true })
             PlayersStrip(g)
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+        }
+        val board = @Composable { modifier: Modifier ->
+            Box(modifier) {
                 MapView(map, g, Modifier.fillMaxSize(), highlight, onTap = vm::tap)
                 androidx.compose.animation.AnimatedVisibility(
                     visible = s.hint != null,
@@ -118,9 +123,30 @@ fun GameScreen(vm: GameViewModel) {
                         fontSize = 13.sp,
                     )
                 }
+                if (map.wide) RotateButton(vm::rotate, Modifier.align(Alignment.BottomEnd).padding(8.dp))
                 LastLogLine(g, Modifier.align(Alignment.BottomStart).padding(8.dp))
             }
-            ActionPanel(s, g, vm, onCards = { showCards = true })
+        }
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+            if (maxWidth > maxHeight) {
+                Row(Modifier.fillMaxSize()) {
+                    board(Modifier.weight(1f).fillMaxHeight())
+                    Column(Modifier.width(300.dp).fillMaxHeight()) {
+                        top()
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.BottomCenter) {
+                            Box(Modifier.verticalScroll(rememberScrollState())) {
+                                ActionPanel(s, g, vm, onCards = { showCards = true })
+                            }
+                        }
+                    }
+                }
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    top()
+                    board(Modifier.weight(1f).fillMaxWidth())
+                    ActionPanel(s, g, vm, onCards = { showCards = true })
+                }
+            }
         }
 
         if (s.handoff >= 0) Handoff(g, s.handoff, vm::acceptHandoff)
@@ -174,6 +200,15 @@ private fun TopBar(g: Game, onMenu: () -> Unit, onCards: () -> Unit, onLog: () -
             }
         }
     }
+}
+
+/** Flips a wide map between landscape and portrait. */
+@Composable
+private fun RotateButton(onClick: () -> Unit, modifier: Modifier) {
+    Box(
+        modifier.size(38.dp).clip(CircleShape).background(Palette.Panel).border(1.dp, Palette.PanelLine, CircleShape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text("⟳", color = Palette.Gold, fontSize = 20.sp) }
 }
 
 @Composable
@@ -477,7 +512,7 @@ private fun CardsDialog(g: Game, vm: GameViewModel, canAct: Boolean, onDismiss: 
         containerColor = Color(0xFF102235),
         title = { Text(if (g.mustTrade && canAct) "Trade in a set" else "Your cards", color = Palette.Gold, fontFamily = FontFamily.Serif) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(nextValue, color = Palette.Muted, fontSize = 12.sp)
                 if (me.cards.isEmpty()) {
                     Text("No cards yet. Conquer at least one territory in a turn to earn a card.", color = Palette.Ivory, fontSize = 14.sp)
@@ -549,7 +584,7 @@ private fun GameMenu(s: UiState, vm: GameViewModel, onDismiss: () -> Unit) {
         containerColor = Color(0xFF102235),
         title = { Text("Paused", color = Palette.Gold, fontFamily = FontFamily.Serif) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Computer speed", color = Palette.Muted, fontSize = 12.sp)
                 Segmented(Speed.entries, s.speed, { it.label }, Modifier.fillMaxWidth(), vm::setSpeed)
                 GoldButton("Resume", Modifier.fillMaxWidth(), onClick = onDismiss)
@@ -600,7 +635,7 @@ private fun GameOverDialog(g: Game, vm: GameViewModel) {
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     "${w.name} conquered ${if (g.settings.dominationPercent >= 100) "the world" else "${g.settings.dominationPercent}% of the world"} in ${g.round} rounds.",
                     color = Palette.Ivory, fontSize = 15.sp,

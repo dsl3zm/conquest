@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,6 +41,8 @@ data class UiState(
     val speed: Speed = Speed.NORMAL,
     /** Humans who asked the computer to finish their setup picks/deployment for them. */
     val autoSetup: Set<Int> = emptySet(),
+    /** Play the current game in landscape (the default on wide maps). */
+    val landscape: Boolean = false,
 )
 
 class GameViewModel(app: Application) : AndroidViewModel(app) {
@@ -74,6 +77,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         )
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch(Dispatchers.Default) { Maps.all() } // so the map picker opens instantly
+    }
 
     val map: GameMap get() = engine.map
     val rules: Engine get() = engine
@@ -132,7 +139,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             engine = Engine(Maps.get(id))
             ai = Ai(engine)
         }
+        _state.update { it.copy(landscape = engine.map.wide) }
     }
+
+    fun rotate() = _state.update { it.copy(landscape = !it.landscape) }
 
     private fun humans(g: Game) = g.players.count { it.isHuman && it.alive }
 

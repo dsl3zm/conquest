@@ -1,11 +1,13 @@
 package com.lysinger.conquest
 
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -28,6 +30,10 @@ class MainActivity : ComponentActivity() {
             ConquestTheme {
                 val vm: GameViewModel = viewModel()
                 val s by vm.state.collectAsStateWithLifecycle()
+                LaunchedEffect(s.screen, s.landscape) {
+                    requestedOrientation = if (s.screen == Screen.GAME && s.landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                }
                 BackHandler(enabled = s.screen != Screen.MENU) {
                     if (s.screen == Screen.GAME) vm.quitToMenu() else vm.go(Screen.MENU)
                 }
