@@ -105,7 +105,7 @@ fun GameScreen(vm: GameViewModel) {
         }
         val board = @Composable { modifier: Modifier ->
             Box(modifier) {
-                MapView(map, g, Modifier.fillMaxSize(), highlight, onTap = vm::tap)
+                MapView(map, g, Modifier.fillMaxSize(), highlight, onRotate = if (map.wide) vm::rotate else null, onTap = vm::tap)
                 androidx.compose.animation.AnimatedVisibility(
                     visible = s.hint != null,
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp),
@@ -123,7 +123,6 @@ fun GameScreen(vm: GameViewModel) {
                         fontSize = 13.sp,
                     )
                 }
-                if (map.wide) RotateButton(vm::rotate, Modifier.align(Alignment.BottomEnd).padding(8.dp))
                 LastLogLine(g, Modifier.align(Alignment.BottomStart).padding(8.dp))
             }
         }
@@ -131,7 +130,7 @@ fun GameScreen(vm: GameViewModel) {
             if (maxWidth > maxHeight) {
                 Row(Modifier.fillMaxSize()) {
                     board(Modifier.weight(1f).fillMaxHeight())
-                    Column(Modifier.width(300.dp).fillMaxHeight()) {
+                    Column(Modifier.width(290.dp).fillMaxHeight()) {
                         top()
                         Box(Modifier.weight(1f), contentAlignment = Alignment.BottomCenter) {
                             Box(Modifier.verticalScroll(rememberScrollState())) {
@@ -179,7 +178,7 @@ private fun TopBar(g: Game, onMenu: () -> Unit, onCards: () -> Unit, onLog: () -
             }
             Text(
                 "${g.phase.title} · Round ${g.round}",
-                color = Palette.Gold, fontSize = 11.sp, letterSpacing = 1.sp,
+                color = Palette.Gold, fontSize = 11.sp, letterSpacing = 1.sp, maxLines = 1,
             )
         }
         IconBubble("☷", onLog)
@@ -200,15 +199,6 @@ private fun TopBar(g: Game, onMenu: () -> Unit, onCards: () -> Unit, onLog: () -
             }
         }
     }
-}
-
-/** Flips a wide map between landscape and portrait. */
-@Composable
-private fun RotateButton(onClick: () -> Unit, modifier: Modifier) {
-    Box(
-        modifier.size(38.dp).clip(CircleShape).background(Palette.Panel).border(1.dp, Palette.PanelLine, CircleShape).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Text("⟳", color = Palette.Gold, fontSize = 20.sp) }
 }
 
 @Composable
@@ -296,8 +286,8 @@ private fun ActionPanel(s: UiState, g: Game, vm: GameViewModel, onCards: () -> U
             Phase.CLAIM -> {
                 Headline("Pick a territory to claim", "Each claim places one army. Aim for a whole continent — they pay a bonus every turn.")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GoldButton("Auto-pick one", Modifier.weight(1f), enabled = !s.busy, primary = false, onClick = vm::autoClaim)
-                    GoldButton("Auto-pick the rest", Modifier.weight(1f), enabled = !s.busy, primary = false, onClick = vm::autoSetup)
+                    GoldButton("Auto-pick", Modifier.weight(1f), enabled = !s.busy, primary = false, onClick = vm::autoClaim)
+                    GoldButton("Auto-pick all", Modifier.weight(1f), enabled = !s.busy, primary = false, onClick = vm::autoSetup)
                 }
             }
 
@@ -336,7 +326,7 @@ private fun ActionPanel(s: UiState, g: Game, vm: GameViewModel, onCards: () -> U
                     val maxDice = engine.maxDice(g, s.selected)
                     Text(
                         "${from.name} (${g.armies[from.id]})  ⚔  ${to.name} (${g.armies[to.id]})",
-                        color = Palette.Ivory, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1,
+                        color = Palette.Ivory, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 2,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Dice", color = Palette.Muted, fontSize = 13.sp)

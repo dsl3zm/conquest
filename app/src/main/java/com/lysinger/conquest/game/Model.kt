@@ -45,8 +45,8 @@ data class Player(
 }
 
 enum class Phase(val title: String) {
-    CLAIM("Claim territories"),
-    PLACE("Deploy starting armies"),
+    CLAIM("Claim"),
+    PLACE("Deploy"),
     DRAFT("Draft"),
     ATTACK("Attack"),
     OCCUPY("Occupy"),

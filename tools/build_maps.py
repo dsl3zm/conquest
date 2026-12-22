@@ -458,8 +458,8 @@ EARTH_LINKS = [
     ("Pearl River", "Philippines"), ("Spice Islands", "Papua"), ("Spice Islands", "Outback"), ("Papua", "Murray River"), ("Murray River", "Aotearoa"),
 ]
 EARTH_LABELS = {
-    "North America": (-139, 47), "Latin America": (-100, -12), "Europe": (-22, 53), "Africa": (-10, -8), "Middle East": (63, 7),
-    "Northern Asia": (135, 80.5), "South & East Asia": (152, 27), "Oceania": (108, -38),
+    "North America": (-139, 21), "Latin America": (-112, -15), "Europe": (-37, 49), "Africa": (-15, -10), "Middle East": (70, -4),
+    "Northern Asia": (122, 80), "South & East Asia": (158, 20), "Oceania": (100, -41),
 }
 
 PACIFIC = {
@@ -527,8 +527,8 @@ PACIFIC_LINKS = [
     ("Baltic Sea", "Danube & Vistula"), ("Sahara", "Fertile Crescent"), ("Rift Valley", "Empty Quarter"), ("Bharat", "Empty Quarter"), ("Empty Quarter", "Iranian Plateau"),
 ]
 PACIFIC_LABELS = {
-    "Europe": (0, 63), "Africa": (0, -8), "Near East": (63, 7), "Northern Lands": (135, 80.5), "Monsoon Asia": (152, 24),
-    "Southern Seas": (112, -39), "North America": (212, 45), "South America": (262, -12),
+    "Europe": (0, 74), "Africa": (-4, -12), "Near East": (69, -4), "Northern Lands": (122, 80), "Monsoon Asia": (158, 20),
+    "Southern Seas": (100, -41), "North America": (207, 45), "South America": (252, -14),
 }
 
 one = lambda *names: {n: [n] for n in names}
@@ -548,7 +548,7 @@ USA = {
 }
 USA_LINKS = [("Washington", "Alaska"), ("Alaska", "Hawaii"), ("California", "Hawaii")]
 USA_LABELS = {
-    "Pacific": (-124.2, 32.4), "Mountain West": (-111, 50.2), "Southwest": (-94.3, 26), "Heartland": (-97.5, 50),
+    "Pacific": (-112.3, 29.6), "Mountain West": (-111, 50.2), "Southwest": (-92.6, 25.8), "Heartland": (-97.5, 50),
     "Great Lakes": (-85.2, 48.6), "Deep South": (-90, 27.8), "Southeast": (-75.8, 31.5), "Northeast": (-76, 46.3),
 }
 

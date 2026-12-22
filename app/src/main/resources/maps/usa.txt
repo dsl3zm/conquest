@@ -1,6 +1,6 @@
-C|Pacific|21.9,350.5
+C|Pacific|220.9,460
 C|Mountain West|314.9,24.2
-C|Southwest|557.9,563.1
+C|Southwest|591.3,566.4
 C|Heartland|503.6,44.9
 C|Great Lakes|679.9,66
 C|Deep South|639.4,521.2

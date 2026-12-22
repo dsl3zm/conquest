@@ -11,7 +11,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,11 +43,13 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lysinger.conquest.game.Game
@@ -98,6 +102,8 @@ fun MapView(
     interactive: Boolean = true,
     showNames: Boolean = false,
     showLabels: Boolean = true,
+    /** Shown as a ⟳ button when set. */
+    onRotate: (() -> Unit)? = null,
     onTap: (Int) -> Unit = {},
 ) {
     val paths = remember(map) {
@@ -142,23 +148,32 @@ fun MapView(
         shadow = Shadow(Color.Black, Offset(0f, 1f), 3f),
     )
     val contStyle = TextStyle(
-        color = Palette.Gold.copy(alpha = 0.85f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp,
+        color = Palette.Gold.copy(alpha = 0.85f), fontSize = if (map.wide) 7.5.sp else 9.sp, fontWeight = FontWeight.Bold, letterSpacing = if (map.wide) 0.8.sp else 1.5.sp,
         shadow = Shadow(Color.Black, Offset(0f, 1f), 4f),
     )
 
-    var gestures = Modifier.clipToBounds()
+    var view by remember { mutableStateOf(IntSize.Zero) }
+    fun zoomAt(at: Offset, zoom: Float, panBy: Offset = Offset.Zero) {
+        val w = view.width.toFloat()
+        val h = view.height.toFloat()
+        val newScale = (scale * zoom).coerceIn(1f, if (map.wide) 8f else 5f)
+        val p = at - (at - pan) / scale * newScale + panBy
+        scale = newScale
+        pan = Offset(p.x.coerceIn(w - w * newScale, 0f), p.y.coerceIn(h - h * newScale, 0f))
+    }
+    fun zoomBy(zoom: Float) = zoomAt(Offset(view.width / 2f, view.height / 2f), zoom)
+
+    var gestures = Modifier.clipToBounds().onSizeChanged {
+        // Turning the phone changes the fit, so start again from the whole map.
+        if (view != IntSize.Zero && (view.width > view.height) != (it.width > it.height)) { scale = 1f; pan = Offset.Zero }
+        view = it
+        zoomBy(1f)
+    }
     if (interactive) {
         gestures = gestures
             .pointerInput(map) {
                 detectTransformGestures { centroid, panBy, zoom, _ ->
-                    val w = size.width.toFloat()
-                    val h = size.height.toFloat()
-                    val newScale = (scale * zoom).coerceIn(1f, if (map.wide) 8f else 5f)
-                    val q = (centroid - pan) / scale
-                    var p = centroid - q * newScale + panBy
-                    p = Offset(p.x.coerceIn(w - w * newScale, 0f), p.y.coerceIn(h - h * newScale, 0f))
-                    scale = newScale
-                    pan = p
+                    zoomAt(centroid, zoom, panBy)
                 }
             }
             .pointerInput(map) {
@@ -264,23 +279,34 @@ fun MapView(
             }
         }
 
-        if (interactive && scale > 1.01f) {
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp)
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(Palette.Panel)
-                    .border(1.dp, Palette.PanelLine, CircleShape)
-                    .clickable { scale = 1f; pan = Offset.Zero },
-                contentAlignment = Alignment.Center,
-            ) { Text("⤢", color = Palette.Gold, fontSize = 18.sp) }
+        if (interactive) {
+            Column(Modifier.align(Alignment.TopEnd).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (onRotate != null) ZoomButton("⟳", onRotate)
+                ZoomButton("+") { zoomBy(1.6f) }
+                if (scale > 1.01f) {
+                    ZoomButton("−") { zoomBy(1 / 1.6f) }
+                    ZoomButton("⤢") { scale = 1f; pan = Offset.Zero }
+                }
+            }
         }
     }
 }
 
+@Composable
+private fun ZoomButton(glyph: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(34.dp)
+            .clip(CircleShape)
+            .background(Palette.Panel)
+            .border(1.dp, Palette.PanelLine, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(glyph, color = Palette.Gold, fontSize = 18.sp) }
+}
+
 private fun DrawScope.arrow(from: Offset, to: Offset, color: Color, startInset: Float, endInset: Float) {
+    if ((to - from).getDistance() < startInset + endInset + 6.dp.toPx()) return // no room; the outlines say it
     val ang = atan2(to.y - from.y, to.x - from.x)
     val a = from + Offset(cos(ang), sin(ang)) * startInset
     val b = to - Offset(cos(ang), sin(ang)) * endInset
